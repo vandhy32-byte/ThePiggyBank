@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Piggy Bank</title>
+
+<style>
+  body {
+    background: #121212;
+    color: #ffffff;
+    font-family: Arial, sans-serif;
+    padding: 20px;
+  }
+  input, select, button {
+    width: 100%;
+    padding: 8px;
+    margin: 6px 0;
+  }
+  button {
+    background: #ff7a00;
+    border: none;
+    cursor: pointer;
+    font-weight: bold;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 15px;
+  }
+  th, td {
+    border: 1px solid #444;
+    padding: 6px;
+    text-align: center;
+  }
+  th {
+    background: #222;
+  }
+  .hidden {
+    display: none;
+  }
+</style>
+</head>
+
+<body>
+
+<h1>🐷 Piggy Bank</h1>
+
+<div id="auth">
+  <h2>Login / Create Account</h2>
+  <input id="username" placeholder="Username">
+  <input id="passcode" type="password" placeholder="Passcode">
+  <button id="loginBtn">Login / Create</button>
+</div>
+
+<div id="app" class="hidden">
+  <h2>Welcome, <span id="userDisplay"></span></h2>
+  <h3>Balance: $<span id="balance">0.00</span></h3>
+  <button id="logoutBtn">Logout</button>
+
+  <h3>Add Transaction</h3>
+  <input type="date" id="date">
+  <select id="type">
+    <option value="Deposit">Deposit</option>
+    <option value="Withdrawal">Withdrawal</option>
+  </select>
+  <input id="amount" type="number" step="0.01" placeholder="Amount (negative allowed)">
+  <input id="description" placeholder="Description">
+  <button id="addBtn">Add Transaction</button>
+
+  <h3>Transaction History</h3>
+  <table>
+    <thead>
+      <tr>
+        <th>Date</th>
+        <th>Type</th>
+        <th>Amount</th>
+        <th>Description</th>
+      </tr>
+    </thead>
+    <tbody id="history"></tbody>
+  </table>
+</div>
+
+<script>
+(function () {
+
+  let currentUser = localStorage.getItem("currentUser");
+
+  function getUsers() {
+    return JSON.parse(localStorage.getItem("users") || "{}");
+  }
+
+  function saveUsers(users) {
+    localStorage.setItem("users", JSON.stringify(users));
+  }
+
+  function login() {
+    const u = document.getElementById("username").value.trim();
+    const p = document.getElementById("passcode").value.trim();
+    if (!u || !p) return alert("Enter username and passcode");
+
+    const users = getUsers();
+
+    if (!users[u]) {
+      users[u] = { passcode: p, balance: 0, transactions: [] };
+    } else if (users[u].passcode !== p) {
+      return alert("Wrong passcode");
+    }
+
+    saveUsers(users);
+    localStorage.setItem("currentUser", u);
+    currentUser = u;
+    loadApp();
+  }
+
+  function loadApp() {
+    document.getElementById("auth").classList.add("hidden");
+    document.getElementById("app").classList.remove("hidden");
+    document.getElementById("userDisplay").textContent = currentUser;
+    render();
+  }
+
+  function logout() {
+    localStorage.removeItem("currentUser");
+    currentUser = null;
+    document.getElementById("app").classList.add("hidden");
+    document.getElementById("auth").classList.remove("hidden");
+  }
+
+  function addTransaction() {
+    const amt = parseFloat(document.getElementById("amount").value);
+    if (isNaN(amt)) return alert("Enter a valid amount");
+
+    const users = getUsers();
+    const user = users[currentUser];
+
+    user.balance += amt;
+    user.transactions.push({
+      date: document.getElementById("date").value || new Date().toISOString().split("T")[0],
+      type: document.getElementById("type").value,
+      amount: amt.toFixed(2),
+      description: document.getElementById("description").value || "-"
+    });
+
+    saveUsers(users);
+    document.getElementById("amount").value = "";
+    document.getElementById("description").value = "";
+    render();
+  }
+
+  function render() {
+    const users = getUsers();
+    const user = users[currentUser];
+
+    document.getElementById("balance").textContent = user.balance.toFixed(2);
+    const history = document.getElementById("history");
+    history.innerHTML = "";
+
+    user.transactions.forEach(t => {
+      const row = document.createElement("tr");
+      row.innerHTML = `
+        <td>${t.date}</td>
+        <td>${t.type}</td>
+        <td>$${t.amount}</td>
+        <td>${t.description}</td>
+      `;
+      history.appendChild(row);
+    });
+  }
+
+  document.getElementById("loginBtn").onclick = login;
+  document.getElementById("logoutBtn").onclick = logout;
+  document.getElementById("addBtn").onclick = addTransaction;
+
+  if (currentUser) loadApp();
+
+})();
+</script>
+
+</body>
+</html>
